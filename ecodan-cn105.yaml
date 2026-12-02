@@ -1,0 +1,308 @@
+# =====================================================================
+#  Ecodan CN105 – odczyt + ograniczone sterowanie + harmonogram CWU
+#  Pompa: PUZ-WZ80VAA + ERPT20X-YM9E (FTC6/FTC7)
+# =====================================================================
+
+substitutions:
+  name: ecodan-cn105
+  friendly_name: Ecodan
+  # !!! Skopiuj piny z dotychczasowej konfiguracji (gekkekoe confs/*.yaml) – zależą od płytki.
+  #     Poniżej: AtomS3 Lite / port Grove.
+  uart_tx_pin: GPIO2
+  uart_rx_pin: GPIO1
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2025.10.0
+  on_boot:
+    priority: -100
+    then:
+      - script.execute: cwu_harmonogram_eval
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+external_components:
+  - source: github://roberttoja-priv/esphome-ecodan@main
+    components: [ecodan_ro]
+    refresh: 0s
+
+logger:
+  level: DEBUG            # VERBOSE pokaże surowe ramki TX/RX
+  logs:
+    sensor: INFO
+    binary_sensor: INFO
+    text_sensor: INFO
+
+api:
+  encryption:
+    key: !secret ecodan_api_key
+
+ota:
+  - platform: esphome
+    password: !secret ecodan_ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Ecodan Fallback"
+
+captive_portal:
+
+time:
+  - platform: homeassistant
+    id: ha_time
+    timezone: Europe/Warsaw
+    on_time_sync:
+      then:
+        - script.execute: cwu_harmonogram_eval
+
+uart:
+  id: uart_cn105
+  tx_pin: ${uart_tx_pin}
+  rx_pin: ${uart_rx_pin}
+  baud_rate: 2400
+  data_bits: 8
+  parity: EVEN
+  stop_bits: 1
+
+ecodan_ro:
+  id: ecodan
+  uart_id: uart_cn105
+  poll_interval: 10s
+  read_only: false        # true = zero zapisów do pompy (czysty podgląd)
+
+# ---------------------------------------------------------------------
+#  ODCZYT
+# ---------------------------------------------------------------------
+sensor:
+  - platform: ecodan_ro
+    # temperatury instalacji
+    outside_temperature: {name: "Temperatura zewnętrzna"}
+    flow_temperature: {name: "Temperatura zasilania"}
+    return_temperature: {name: "Temperatura powrotu"}
+    flow_return_delta: {name: "Delta T zasilanie-powrót"}
+    dhw_temperature: {name: "Temperatura CWU"}
+    dhw_temperature_2: {name: "Temperatura CWU (THW5A)", disabled_by_default: true}
+    zone1_room_temperature: {name: "Temperatura pokojowa"}
+    boiler_flow_temperature: {name: "Kocioł zasilanie (THWB1)", disabled_by_default: true}
+    boiler_return_temperature: {name: "Kocioł powrót (THWB2)", disabled_by_default: true}
+    mixing_tank_temperature: {name: "Temperatura bufora (THW10)"}
+    # obieg chłodniczy
+    refrigerant_liquid_temperature: {name: "Czynnik – ciecz (TH2)"}
+    condensing_temperature: {name: "Temperatura skraplania"}
+    discharge_temperature: {name: "Tłoczenie (TH4)"}
+    liquid_pipe_temperature: {name: "Rura cieczowa (TH3)"}
+    two_phase_pipe_temperature: {name: "Rura dwufazowa (TH6)"}
+    suction_temperature: {name: "Ssanie (TH32)"}
+    heat_sink_temperature: {name: "Radiator falownika (TH8)"}
+    compressor_surface_temperature: {name: "Powierzchnia sprężarki (TH33)"}
+    superheat: {name: "Przegrzanie"}
+    subcool: {name: "Dochłodzenie"}
+    compressor_frequency: {name: "Częstotliwość sprężarki"}
+    flow_rate: {name: "Przepływ"}
+    output_power: {name: "Moc grzewcza (przybliżona)"}
+    input_power_band: {name: "Pobór mocy (przedział od)"}
+    # nastawy (odczyt)
+    zone1_room_setpoint: {name: "Nastawa pokojowa"}
+    zone1_flow_setpoint: {name: "Nastawa zasilania CO"}
+    legionella_setpoint: {name: "Nastawa legionelli"}
+    dhw_max_temp_drop: {name: "CWU histereza (spadek)"}
+    flow_temperature_max: {name: "Zasilanie maks."}
+    flow_temperature_min: {name: "Zasilanie min."}
+    dhw_setpoint: {name: "CWU nastawa (wg FTC)"}
+    heating_flow_setpoint: {name: "Nastawa zasilania (wg FTC)"}
+    # liczniki / diagnostyka
+    compressor_run_hours: {name: "Czas pracy sprężarki"}
+    refrigerant_fault_code: {name: "Kod błędu czynnika"}
+    fault_code_number: {name: "Kod błędu (liczbowy)"}
+    # energia dzienna (zeruje się o północy wg zegara FTC)
+    energy_consumed_heating: {name: "Energia pobrana – CO (dziś)"}
+    energy_consumed_cooling: {name: "Energia pobrana – chłodzenie (dziś)", disabled_by_default: true}
+    energy_consumed_dhw: {name: "Energia pobrana – CWU (dziś)"}
+    energy_delivered_heating: {name: "Energia oddana – CO (dziś)"}
+    energy_delivered_cooling: {name: "Energia oddana – chłodzenie (dziś)", disabled_by_default: true}
+    energy_delivered_dhw: {name: "Energia oddana – CWU (dziś)"}
+    cop_heating: {name: "COP CO (dziś)"}
+    cop_dhw: {name: "COP CWU (dziś)"}
+    cop_total: {name: "COP łącznie (dziś)"}
+
+  - platform: wifi_signal
+    name: "WiFi sygnał"
+    update_interval: 60s
+  - platform: uptime
+    name: "Czas działania"
+
+binary_sensor:
+  - platform: ecodan_ro
+    connected: {name: "Połączenie z FTC"}
+    power: {name: "Zasilanie (stan)"}
+    defrost: {name: "Odszranianie"}
+    forced_dhw_active: {name: "Wymuszenie CWU aktywne"}
+    holiday_mode: {name: "Tryb urlopowy"}
+    dhw_prohibited: {name: "CWU zablokowana (FTC)"}
+    zone1_heating_prohibited: {name: "Grzanie CO zablokowane"}
+    zone1_cooling_prohibited: {name: "Chłodzenie zablokowane", disabled_by_default: true}
+    server_control_mode: {name: "Tryb server control"}
+    dhw_temp_drop_mode: {name: "CWU – oczekiwanie na spadek temp."}
+    booster_heater_1: {name: "Grzałka przepływowa 1"}
+    booster_heater_2: {name: "Grzałka przepływowa 2"}
+    immersion_heater: {name: "Grzałka zasobnika"}
+    water_pump_1: {name: "Pompa obiegowa 1"}
+    water_pump_2: {name: "Pompa obiegowa 2"}
+    water_pump_3: {name: "Pompa obiegowa 3"}
+    water_pump_4: {name: "Pompa obiegowa 4", disabled_by_default: true}
+    three_way_valve_1: {name: "Zawór 3-drogowy 1 (CWU)"}
+    three_way_valve_2: {name: "Zawór 3-drogowy 2", disabled_by_default: true}
+    thermostat_in1: {name: "Termostat IN1"}
+    thermostat_in6: {name: "Termostat IN6", disabled_by_default: true}
+    thermostat_in5_outdoor: {name: "Termostat zewn. IN5", disabled_by_default: true}
+    dhw_schedule_block_active: {name: "Harmonogram CWU – blokada aktywna"}
+
+text_sensor:
+  - platform: ecodan_ro
+    operation_mode: {name: "Tryb pracy (stan)"}
+    dhw_mode: {name: "Tryb CWU (stan)"}
+    zone1_heating_mode: {name: "Tryb grzania (stan)"}
+    heat_source: {name: "Źródło ciepła"}
+    dhw_phase: {name: "Faza CWU"}
+    fault_code: {name: "Kod błędu"}
+    controller_time: {name: "Zegar FTC"}
+    firmware_version: {name: "Firmware FTC"}
+    ftc_version: {name: "Wersja FTC"}
+    dhw_schedule_status: {name: "Harmonogram CWU – status"}
+
+# ---------------------------------------------------------------------
+#  STEROWANIE (wyłącznie to, co poniżej)
+# ---------------------------------------------------------------------
+switch:
+  - platform: ecodan_ro
+    power: {name: "Zasilanie"}
+    forced_dhw: {name: "Wymuś grzanie CWU"}
+
+  # --- harmonogram CWU ---
+  - platform: template
+    id: cwu_harmonogram
+    name: "Harmonogram CWU"
+    icon: mdi:calendar-clock
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on: {then: [script.execute: cwu_harmonogram_eval]}
+    on_turn_off: {then: [script.execute: cwu_harmonogram_eval]}
+  - platform: template
+    id: cwu_okno2_aktywne
+    name: "Harmonogram CWU – okno 2 aktywne"
+    icon: mdi:calendar-plus
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on: {then: [script.execute: cwu_harmonogram_eval]}
+    on_turn_off: {then: [script.execute: cwu_harmonogram_eval]}
+
+select:
+  - platform: ecodan_ro
+    zone1_heating_mode: {name: "Tryb grzania"}
+    dhw_mode: {name: "Tryb CWU"}
+
+number:
+  - platform: ecodan_ro
+    dhw_setpoint:
+      name: "Nastawa CWU (w oknie)"
+      min_value: 40
+      max_value: 60
+      step: 1
+      initial_value: 45     # tylko przy pierwszym starcie, potem edycja w HA
+      mode: box
+
+  - platform: template
+    id: cwu_nastawa_blokady
+    name: "Harmonogram CWU – nastawa poza oknem"
+    icon: mdi:thermometer-low
+    unit_of_measurement: "°C"
+    min_value: 30
+    max_value: 55
+    step: 1
+    initial_value: 35
+    optimistic: true
+    restore_value: true
+    mode: box
+    on_value: {then: [script.execute: cwu_harmonogram_eval]}
+
+datetime:
+  - platform: template
+    type: time
+    id: cwu_okno1_od
+    name: "Harmonogram CWU – okno 1 od"
+    optimistic: true
+    restore_value: true
+    initial_value: "05:00:00"
+    on_value: {then: [script.execute: cwu_harmonogram_eval]}
+  - platform: template
+    type: time
+    id: cwu_okno1_do
+    name: "Harmonogram CWU – okno 1 do"
+    optimistic: true
+    restore_value: true
+    initial_value: "07:30:00"
+    on_value: {then: [script.execute: cwu_harmonogram_eval]}
+  - platform: template
+    type: time
+    id: cwu_okno2_od
+    name: "Harmonogram CWU – okno 2 od"
+    optimistic: true
+    restore_value: true
+    initial_value: "15:00:00"
+    on_value: {then: [script.execute: cwu_harmonogram_eval]}
+  - platform: template
+    type: time
+    id: cwu_okno2_do
+    name: "Harmonogram CWU – okno 2 do"
+    optimistic: true
+    restore_value: true
+    initial_value: "22:00:00"
+    on_value: {then: [script.execute: cwu_harmonogram_eval]}
+
+# ---------------------------------------------------------------------
+#  LOGIKA HARMONOGRAMU
+#  W oknach: nastawa CWU = "Nastawa CWU (w oknie)" (domyślnie 45°C).
+#  Poza oknami: "Harmonogram CWU – nastawa poza oknem" (domyślnie 35°C).
+#  Blokada działa WYŁĄCZNIE przez zmianę nastawy (bez zakazów / server control).
+#  Okno [od, do) – może przechodzić przez północ. od == do → okno nieaktywne.
+#  Wymuszenie CWU poza oknem podnosi nastawę do wartości "w oknie" do końca wymuszenia.
+# ---------------------------------------------------------------------
+script:
+  - id: cwu_harmonogram_eval
+    mode: queued
+    max_runs: 3
+    then:
+      - lambda: |-
+          const bool enabled = id(cwu_harmonogram).state;
+          const float blocked_sp = id(cwu_nastawa_blokady).state;
+          if (!enabled) {
+            id(ecodan).set_dhw_schedule(false, false, blocked_sp);
+            return;
+          }
+          const auto now = id(ha_time).now();
+          if (!now.is_valid()) {
+            ESP_LOGW("cwu", "Brak poprawnego czasu – stan harmonogramu bez zmian");
+            return;
+          }
+          const int m = now.hour * 60 + now.minute;
+          auto in_window = [m](const ESPTime &from, const ESPTime &to) -> bool {
+            const int s = from.hour * 60 + from.minute;
+            const int e = to.hour * 60 + to.minute;
+            if (s == e) return false;
+            return s < e ? (m >= s && m < e) : (m >= s || m < e);
+          };
+          bool allowed = in_window(id(cwu_okno1_od).state_as_esptime(), id(cwu_okno1_do).state_as_esptime());
+          if (id(cwu_okno2_aktywne).state)
+            allowed = allowed || in_window(id(cwu_okno2_od).state_as_esptime(), id(cwu_okno2_do).state_as_esptime());
+          id(ecodan).set_dhw_schedule(true, !allowed, blocked_sp);
+
+interval:
+  - interval: 30s
+    then:
+      - script.execute: cwu_harmonogram_eval
