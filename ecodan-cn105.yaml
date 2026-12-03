@@ -186,6 +186,21 @@ text_sensor:
 # ---------------------------------------------------------------------
 #  STEROWANIE (wyłącznie to, co poniżej)
 # ---------------------------------------------------------------------
+climate:
+  - platform: ecodan_ro
+    # nastawa pokojowa – działa w trybie grzania "Temperatura pokojowa"
+    room:
+      name: "Dom"
+      min_temperature: 10
+      max_temperature: 30
+      temperature_step: 0.5
+    # nastawa CWU = "Nastawa CWU (w oknie)"
+    dhw:
+      name: "CWU"
+      min_temperature: 40
+      max_temperature: 60
+      temperature_step: 1
+
 switch:
   - platform: ecodan_ro
     power: {name: "Zasilanie"}

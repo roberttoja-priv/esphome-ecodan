@@ -16,6 +16,7 @@
 #include "esphome/components/switch/switch.h"
 #include "esphome/components/select/select.h"
 #include "esphome/components/number/number.h"
+#include "esphome/components/climate/climate.h"
 
 #include "ecodan_ids.h"
 
@@ -55,6 +56,28 @@ class EcodanNumber : public number::Number, public Parented<EcodanRO> {
   void control(float value) override;
 };
 
+/// Termostat: ROOM = temperatura pokojowa strefy 1, DHW = ciepła woda użytkowa.
+class EcodanClimate : public climate::Climate, public Parented<EcodanRO> {
+ public:
+  enum Type : uint8_t { ROOM = 0, DHW = 1 };
+  void set_type(uint8_t t) { this->type_ = t; }
+  void set_limits(float min_t, float max_t, float step) {
+    this->min_t_ = min_t;
+    this->max_t_ = max_t;
+    this->step_ = step;
+  }
+  uint8_t get_type() const { return this->type_; }
+  /// publikuje tylko przy zmianie
+  void update(float current, float target, climate::ClimateAction action);
+
+ protected:
+  climate::ClimateTraits traits() override;
+  void control(const climate::ClimateCall &call) override;
+  uint8_t type_{ROOM};
+  float min_t_{10.0f}, max_t_{30.0f}, step_{0.5f};
+  bool published_{false};
+};
+
 // ---------------------------------------------------------------- komponent główny
 class EcodanRO : public Component, public uart::UARTDevice {
  public:
@@ -78,6 +101,8 @@ class EcodanRO : public Component, public uart::UARTDevice {
   void set_zone1_mode_select(EcodanSelect *s) { this->z1_mode_select_ = s; }
   void set_dhw_mode_select(EcodanSelect *s) { this->dhw_mode_select_ = s; }
   void set_dhw_setpoint_number(EcodanNumber *n) { this->dhw_sp_number_ = n; }
+  void set_room_climate(EcodanClimate *c) { this->room_climate_ = c; }
+  void set_dhw_climate(EcodanClimate *c) { this->dhw_climate_ = c; }
 
   // API sterowania (wywoływane przez encje / lambdy YAML)
   void request_power(bool on);
@@ -85,6 +110,9 @@ class EcodanRO : public Component, public uart::UARTDevice {
   void request_zone1_mode(uint8_t mode);
   void request_dhw_mode(uint8_t mode);
   void request_dhw_setpoint(float temp);
+  /// nastawa temperatury pokojowej strefy 1 (tylko w trybie "Temperatura pokojowa")
+  void request_room_setpoint(float temp);
+  void publish_climates();
 
   /// Wywoływane z YAML (skrypt harmonogramu).
   /// enabled – czy harmonogram działa; block – czy teraz jest poza oknem;
@@ -144,6 +172,8 @@ class EcodanRO : public Component, public uart::UARTDevice {
   EcodanSelect *z1_mode_select_{nullptr};
   EcodanSelect *dhw_mode_select_{nullptr};
   EcodanNumber *dhw_sp_number_{nullptr};
+  EcodanClimate *room_climate_{nullptr};
+  EcodanClimate *dhw_climate_{nullptr};
 
   // transport – stan
   std::vector<uint8_t> rx_;
@@ -175,6 +205,13 @@ class EcodanRO : public Component, public uart::UARTDevice {
   bool st_dhw_prohibit_{false};
   bool st_server_control_{false};
   float st_dhw_setpoint_{NAN};
+  float st_room_temp_{NAN};
+  float st_room_setpoint_{NAN};
+  float st_dhw_temp_{NAN};
+  uint8_t st_operation_mode_{0};
+  uint8_t st_zone1_mode_{0xFF};
+  uint32_t last_room_sp_cmd_{0};
+  float pending_room_sp_{NAN};
   float flow_t_{NAN}, return_t_{NAN};
   float e_cons_heat_{NAN}, e_cons_cool_{NAN}, e_cons_dhw_{NAN};
   float e_del_heat_{NAN}, e_del_cool_{NAN}, e_del_dhw_{NAN};

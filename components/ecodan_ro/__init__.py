@@ -15,7 +15,7 @@ from esphome.const import CONF_ID
 
 CODEOWNERS = ["@robcio"]
 DEPENDENCIES = ["uart"]
-AUTO_LOAD = ["sensor", "binary_sensor", "text_sensor", "switch", "select", "number"]
+AUTO_LOAD = ["sensor", "binary_sensor", "text_sensor", "switch", "select", "number", "climate"]
 
 CONF_ECODAN_ID = "ecodan_ro_id"
 CONF_READ_ONLY = "read_only"

@@ -7,6 +7,8 @@
 
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
+#include "esphome/core/macros.h"
+#include "esphome/core/version.h"
 
 namespace esphome {
 namespace ecodan_ro {
@@ -30,6 +32,7 @@ static constexpr uint8_t F32_POWER = 0x01;
 static constexpr uint8_t F32_DHW_MODE = 0x04;
 static constexpr uint8_t F32_Z1_MODE = 0x08;
 static constexpr uint8_t F32_DHW_SETPOINT = 0x20;
+static constexpr uint8_t F32_Z1_SETPOINT = 0x80;
 // 0x34 – flagi bajtu 1
 static constexpr uint8_t F34_FORCED_DHW = 0x01;
 
@@ -206,6 +209,58 @@ void EcodanSelect::publish_option(const char *opt) {
   this->publish_state(this->last_published_);
 }
 
+// ---------------------------------------------------------------- termostaty
+climate::ClimateTraits EcodanClimate::traits() {
+  climate::ClimateTraits t;
+#if defined(ESPHOME_VERSION_CODE) && ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 11, 0)
+  t.add_feature_flags(climate::CLIMATE_SUPPORTS_CURRENT_TEMPERATURE | climate::CLIMATE_SUPPORTS_ACTION);
+#else
+  t.set_supports_current_temperature(true);
+  t.set_supports_action(true);
+#endif
+  t.add_supported_mode(climate::CLIMATE_MODE_HEAT);
+  t.set_visual_min_temperature(this->min_t_);
+  t.set_visual_max_temperature(this->max_t_);
+  t.set_visual_target_temperature_step(this->step_);
+  t.set_visual_current_temperature_step(this->type_ == DHW ? 0.5f : 0.1f);
+  return t;
+}
+
+void EcodanClimate::control(const climate::ClimateCall &call) {
+  auto *p = this->parent_;
+  auto target = call.get_target_temperature();
+  if (target.has_value()) {
+    float v = *target;
+    v = roundf(v / this->step_) * this->step_;
+    if (v < this->min_t_)
+      v = this->min_t_;
+    if (v > this->max_t_)
+      v = this->max_t_;
+    if (this->type_ == DHW)
+      p->request_dhw_setpoint(v);
+    else
+      p->request_room_setpoint(v);
+  }
+  // tryb jest stały (HEAT) – zasilanie pompy steruje się przełącznikiem "Zasilanie"
+  p->publish_climates();
+}
+
+void EcodanClimate::update(float current, float target, climate::ClimateAction action) {
+  const bool changed = !this->published_ || this->mode != climate::CLIMATE_MODE_HEAT || this->action != action ||
+                       !(this->current_temperature == current ||
+                         (std::isnan(this->current_temperature) && std::isnan(current))) ||
+                       !(this->target_temperature == target ||
+                         (std::isnan(this->target_temperature) && std::isnan(target)));
+  if (!changed)
+    return;
+  this->mode = climate::CLIMATE_MODE_HEAT;
+  this->action = action;
+  this->current_temperature = current;
+  this->target_temperature = target;
+  this->published_ = true;
+  this->publish_state();
+}
+
 void EcodanNumber::control(float value) {
   auto *p = this->parent_;
   if (p->is_read_only()) {
@@ -327,6 +382,7 @@ void EcodanRO::on_cycle_complete_() {
   }
 
   this->enforce_dhw_block_(false);
+  this->publish_climates();
 }
 
 void EcodanRO::set_connected_(bool c) {
@@ -527,7 +583,8 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->pub_(SensorId::OUTPUT_POWER, p[6]);
       break;
     case 0x09:
-      this->pub_(SensorId::ZONE1_ROOM_SETPOINT, t100(p, 1));
+      this->st_room_setpoint_ = t100(p, 1);
+      this->pub_(SensorId::ZONE1_ROOM_SETPOINT, this->st_room_setpoint_);
       this->pub_(SensorId::ZONE2_ROOM_SETPOINT, t100(p, 3));
       this->pub_(SensorId::ZONE1_FLOW_SETPOINT, t100(p, 5));
       this->pub_(SensorId::ZONE2_FLOW_SETPOINT, t100(p, 7));
@@ -537,7 +594,8 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->pub_(SensorId::FLOW_TEMPERATURE_MIN, half_m40(p[13]));
       break;
     case 0x0B:
-      this->pub_(SensorId::ZONE1_ROOM_TEMPERATURE, t100(p, 1));
+      this->st_room_temp_ = t100(p, 1);
+      this->pub_(SensorId::ZONE1_ROOM_TEMPERATURE, this->st_room_temp_);
       this->pub_(SensorId::ZONE2_ROOM_TEMPERATURE, t100(p, 3));
       this->pub_(SensorId::REFRIGERANT_LIQUID_TEMPERATURE, t100(p, 8));
       this->pub_(SensorId::OUTSIDE_TEMPERATURE, half_m40(p[11]));
@@ -547,7 +605,8 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->return_t_ = t100(p, 4);
       this->pub_(SensorId::FLOW_TEMPERATURE, this->flow_t_);
       this->pub_(SensorId::RETURN_TEMPERATURE, this->return_t_);
-      this->pub_(SensorId::DHW_TEMPERATURE, t100(p, 7));
+      this->st_dhw_temp_ = t100(p, 7);
+      this->pub_(SensorId::DHW_TEMPERATURE, this->st_dhw_temp_);
       this->pub_(SensorId::DHW_TEMPERATURE_2, t100(p, 10));
       break;
     case 0x0D:
@@ -604,6 +663,8 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->pub_(BinarySensorId::POWER, this->st_power_);
       if (this->power_switch_ != nullptr)
         this->power_switch_->publish_state(this->st_power_);
+      this->st_operation_mode_ = p[4];
+      this->st_zone1_mode_ = p[6];
       this->pub_(TextSensorId::OPERATION_MODE, operation_mode_str(p[4]));
       this->pub_(TextSensorId::DHW_MODE, p[5] < 2 ? std::string(DHW_MODE_OPTIONS[p[5]]) : "Nieznany");
       if (this->dhw_mode_select_ != nullptr && p[5] < 2)
@@ -736,6 +797,55 @@ Payload EcodanRO::make_dhw_setpoint_(float t) const {
   return p;
 }
 
+void EcodanRO::request_room_setpoint(float temp) {
+  if (!std::isfinite(temp))
+    return;
+  if (this->st_zone1_mode_ != 0) {
+    // W trybie "Temperatura zasilania" ta sama ramka ustawia temperaturę WODY – nie ryzykujemy.
+    ESP_LOGW(TAG, "Nastawa pokojowa możliwa tylko w trybie 'Temperatura pokojowa' (aktualny tryb: %u)",
+             this->st_zone1_mode_);
+    return;
+  }
+  const uint16_t v = static_cast<uint16_t>(lroundf(temp * 100.0f));
+  Payload p{};
+  p[0] = CMD_SET_SETTINGS;
+  p[1] = F32_Z1_SETPOINT;
+  p[10] = v >> 8;
+  p[11] = v & 0xFF;
+  this->pending_room_sp_ = temp;
+  this->last_room_sp_cmd_ = millis();
+  this->queue_set_(p, "nastawa pokojowa strefy 1");
+  this->poll_queue_.push_front(0x09);  // szybkie potwierdzenie nastawy
+}
+
+void EcodanRO::publish_climates() {
+  using climate::ClimateAction;
+  const bool on = this->st_power_;
+  if (this->room_climate_ != nullptr) {
+    float target = this->st_room_setpoint_;
+    // do potwierdzenia przez FTC pokaż wartość właśnie wysłaną
+    if (std::isfinite(this->pending_room_sp_)) {
+      if ((std::isfinite(target) && fabsf(target - this->pending_room_sp_) < 0.05f) ||
+          millis() - this->last_room_sp_cmd_ > 30000)
+        this->pending_room_sp_ = NAN;
+      else
+        target = this->pending_room_sp_;
+    }
+    const ClimateAction a = !on ? climate::CLIMATE_ACTION_OFF
+                            : this->st_operation_mode_ == 2 ? climate::CLIMATE_ACTION_HEATING
+                                                            : climate::CLIMATE_ACTION_IDLE;
+    this->room_climate_->update(this->st_room_temp_, target, a);
+  }
+  if (this->dhw_climate_ != nullptr) {
+    const ClimateAction a = !on ? climate::CLIMATE_ACTION_OFF
+                            : (this->st_operation_mode_ == 1 || this->st_operation_mode_ == 6)
+                                ? climate::CLIMATE_ACTION_HEATING
+                                : climate::CLIMATE_ACTION_IDLE;
+    // nastawa = "Nastawa CWU (w oknie)" – ta sama wartość co encja number
+    this->dhw_climate_->update(this->st_dhw_temp_, this->user_setpoint_, a);
+  }
+}
+
 void EcodanRO::request_dhw_setpoint(float temp) {
   if (!std::isfinite(temp))
     return;
@@ -743,6 +853,7 @@ void EcodanRO::request_dhw_setpoint(float temp) {
   this->save_user_setpoint_();
   if (this->dhw_sp_number_ != nullptr)
     this->dhw_sp_number_->publish_state(temp);
+  this->publish_climates();
 
   if (this->sched_known_ && this->sched_enabled_) {
     // harmonogram aktywny – to jest nastawa "w oknie"; wyśle ją logika harmonogramu

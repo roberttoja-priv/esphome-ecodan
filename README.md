@@ -14,6 +14,8 @@ Własny komponent `ecodan_ro` dla pomp Mitsubishi Ecodan (powietrze-woda, FTC4�
 | Tryb CWU (normalny / eko) | `0x32`, flaga `0x04`, bajt 5 |
 | Nastawa CWU | `0x32`, flaga `0x20`, bajty 8–9 (×100) |
 | Wymuś grzanie CWU | `0x34`, flaga `0x01`, bajt 3 |
+| Termostat „Dom” (nastawa pokojowa strefy 1) | `0x32`, flaga `0x80`, bajty 10–11 (×100) – tylko w trybie „Temperatura pokojowa” |
+| Termostat „CWU” | to samo co „Nastawa CWU (w oknie)” |
 | Obniżenie CWU poza oknem | `0x32`, flaga `0x20` (zmiana nastawy) |
 
 Chłodzenie, tryb urlopowy, nastawy stref, zakazy CO itp. – **nie są** wystawione do zapisu.
