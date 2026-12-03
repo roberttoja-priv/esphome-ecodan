@@ -3,6 +3,7 @@
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
@@ -494,14 +495,19 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       break;
     case 0x03: {
       this->pub_(SensorId::REFRIGERANT_FAULT_CODE, p[1]);
-      const uint16_t code = p[2] * 100 + p[3];
+      // kod błędu jest zapisany w BCD/hex: 0x80 0x00 -> "8000" (8000 = brak błędu)
+      char code_str[8];
+      snprintf(code_str, sizeof(code_str), "%02X%02X", p[2], p[3]);
+      const float code = strtof(code_str, nullptr);
       this->pub_(SensorId::FAULT_CODE_NUMBER, code);
       std::string s;
-      if (code == 8000 || code == 0) {
-        s = "Brak (" + std::to_string(code) + ")";
+      if (p[2] == 0x80 && p[3] == 0x00) {
+        s = "Brak (8000)";
+      } else if (p[2] == 0 && p[3] == 0) {
+        s = "Brak (0000)";
       } else {
         char buf[32];
-        snprintf(buf, sizeof(buf), "%u [%02X %02X]", code, p[4], p[5]);
+        snprintf(buf, sizeof(buf), "%s [%02X %02X]", code_str, p[4], p[5]);
         s = buf;
       }
       this->pub_(TextSensorId::FAULT_CODE, s);
