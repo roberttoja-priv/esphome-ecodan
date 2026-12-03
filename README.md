@@ -34,7 +34,7 @@ Chłodzenie, tryb urlopowy, nastawy stref, zakazy CO itp. – **nie są** wystaw
 
 1. Skopiuj `ecodan-cn105.yaml` do katalogu ESPHome (np. `/config/esphome/`). Komponent pobierany jest bezpośrednio z tego repo (`external_components: github://roberttoja-priv/esphome-ecodan@main`). Do pracy lokalnej podmień źródło na `type: local`, `path: components`.
 2. W `secrets.yaml` dodaj `ecodan_api_key`, `ecodan_ota_password`, `wifi_ssid`, `wifi_password`.
-3. **Ustaw piny UART i płytkę** (`substitutions` + `esp32.board`) tak jak w dotychczasowej konfiguracji gekkekoe – domyślnie AtomS3 Lite (Grove: TX=GPIO2, RX=GPIO1).
+3. **Ustaw piny UART i płytkę** (`substitutions` + `esp32.board`) tak jak w dotychczasowej konfiguracji gekkekoe – domyślnie jak w gekkekoe dla ESP32-S3: TX=GPIO1, RX=GPIO2 z pull-upem.
 4. Pierwsze uruchomienie zrób z `read_only: true`, porównaj odczyty z menu serwisowym, potem przełącz na `false`.
 5. Po dodaniu nowych encji do `sensor.py` / `binary_sensor.py` / `text_sensor.py` uruchom `python3 tools/gen_ids.py` (regeneruje `ecodan_ids.h`).
 

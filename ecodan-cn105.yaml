@@ -6,10 +6,9 @@
 substitutions:
   name: ecodan-cn105
   friendly_name: Ecodan
-  # !!! Skopiuj piny z dotychczasowej konfiguracji (gekkekoe confs/*.yaml) – zależą od płytki.
-  #     Poniżej: AtomS3 Lite / port Grove.
-  uart_tx_pin: GPIO2
-  uart_rx_pin: GPIO1
+  # Piny jak w gekkekoe confs/esp32s3.yaml: TX=GPIO1, RX=GPIO2 (z pull-upem)
+  uart_tx_pin: GPIO1
+  uart_rx_pin: GPIO2
 
 esphome:
   name: ${name}
@@ -64,7 +63,11 @@ time:
 uart:
   id: uart_cn105
   tx_pin: ${uart_tx_pin}
-  rx_pin: ${uart_rx_pin}
+  rx_pin:
+    number: ${uart_rx_pin}
+    mode:
+      input: true
+      pullup: true
   baud_rate: 2400
   data_bits: 8
   parity: EVEN
