@@ -57,6 +57,9 @@ enum class SensorId : uint8_t {
   COP_HEATING,
   COP_DHW,
   COP_TOTAL,
+  RX_BYTES,
+  RX_VALID_FRAMES,
+  RX_CHECKSUM_ERRORS,
   COUNT_,
 };
 

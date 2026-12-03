@@ -130,6 +130,10 @@ sensor:
     cop_heating: {name: "COP CO (dziś)"}
     cop_dhw: {name: "COP CWU (dziś)"}
     cop_total: {name: "COP łącznie (dziś)"}
+    # diagnostyka łącza CN105
+    rx_bytes: {name: "CN105 odebrane bajty"}
+    rx_valid_frames: {name: "CN105 poprawne ramki"}
+    rx_checksum_errors: {name: "CN105 błędy sumy kontrolnej"}
 
   - platform: wifi_signal
     name: "WiFi sygnał"

@@ -66,6 +66,10 @@ SENSORS = {
     "cop_heating": (None, None, "measurement", 2, "mdi:chart-line"),
     "cop_dhw": (None, None, "measurement", 2, "mdi:chart-line"),
     "cop_total": (None, None, "measurement", 2, "mdi:chart-line"),
+    # --- diagnostyka łącza CN105 ---
+    "rx_bytes": ("B", None, "total_increasing", 0, "mdi:download-network", DIAG),
+    "rx_valid_frames": (None, None, "total_increasing", 0, "mdi:check-network", DIAG),
+    "rx_checksum_errors": (None, None, "total_increasing", 0, "mdi:alert-network", DIAG),
 }
 
 

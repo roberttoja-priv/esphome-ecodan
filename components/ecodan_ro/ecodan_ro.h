@@ -107,6 +107,7 @@ class EcodanRO : public Component, public uart::UARTDevice {
 
   // transport
   void read_rx_();
+  void log_link_stats_();
   void handle_frame_();
   void send_frame_(uint8_t type, const Payload &p);
   void send_connect_();
@@ -146,6 +147,12 @@ class EcodanRO : public Component, public uart::UARTDevice {
 
   // transport – stan
   std::vector<uint8_t> rx_;
+  uint32_t rx_bytes_{0};
+  uint32_t rx_valid_frames_{0};
+  uint32_t rx_checksum_errors_{0};
+  uint32_t last_stats_log_{0};
+  uint8_t rx_recent_[16]{};
+  uint8_t rx_recent_len_{0};
   bool connected_{false};
   Expect expect_{Expect::NONE};
   uint8_t expect_cmd_{0};

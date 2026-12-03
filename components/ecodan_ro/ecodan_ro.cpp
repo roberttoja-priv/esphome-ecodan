@@ -2,6 +2,7 @@
 
 #include <cinttypes>
 #include <cstdio>
+#include <cstring>
 
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
@@ -242,6 +243,10 @@ void EcodanRO::dump_config() {
 void EcodanRO::loop() {
   this->read_rx_();
   const uint32_t now = millis();
+  if (now - this->last_stats_log_ >= 10000) {
+    this->last_stats_log_ = now;
+    this->log_link_stats_();
+  }
 
   if (this->expect_ != Expect::NONE) {
     if (now - this->sent_at_ < RESPONSE_TIMEOUT_MS)
@@ -337,6 +342,23 @@ void EcodanRO::set_connected_(bool c) {
 }
 
 // =============================================================== transport
+void EcodanRO::log_link_stats_() {
+  this->pub_(SensorId::RX_BYTES, this->rx_bytes_);
+  this->pub_(SensorId::RX_VALID_FRAMES, this->rx_valid_frames_);
+  this->pub_(SensorId::RX_CHECKSUM_ERRORS, this->rx_checksum_errors_);
+  if (this->connected_)
+    return;
+  if (this->rx_bytes_ == 0) {
+    ESP_LOGW(TAG, "Brak odpowiedzi z CN105: 0 bajtów odebranych. Sprawdź piny TX/RX (zamień je), "
+                  "zasilanie/masę i czy do CN105 nie jest podłączony inny moduł (MELCloud).");
+  } else {
+    ESP_LOGW(TAG, "CN105: odebrano %" PRIu32 " B, poprawnych ramek %" PRIu32 ", błędów sumy %" PRIu32
+                  ", ostatnie bajty: %s",
+             this->rx_bytes_, this->rx_valid_frames_, this->rx_checksum_errors_,
+             hex_str(this->rx_recent_, this->rx_recent_len_).c_str());
+  }
+}
+
 void EcodanRO::send_frame_(uint8_t type, const Payload &p) {
   uint8_t f[22];
   f[0] = PKT_SYNC;
@@ -386,6 +408,13 @@ void EcodanRO::on_timeout_() {
 void EcodanRO::read_rx_() {
   uint8_t b;
   while (this->available() && this->read_byte(&b)) {
+    this->rx_bytes_++;
+    if (this->rx_recent_len_ < sizeof(this->rx_recent_)) {
+      this->rx_recent_[this->rx_recent_len_++] = b;
+    } else {
+      memmove(this->rx_recent_, this->rx_recent_ + 1, sizeof(this->rx_recent_) - 1);
+      this->rx_recent_[sizeof(this->rx_recent_) - 1] = b;
+    }
     if (this->rx_.empty() && b != PKT_SYNC)
       continue;
     this->rx_.push_back(b);
@@ -405,10 +434,12 @@ void EcodanRO::handle_frame_() {
   const size_t n = this->rx_.size();
   const uint8_t chk = checksum(this->rx_.data(), n - 1);
   if (chk != this->rx_[n - 1]) {
+    this->rx_checksum_errors_++;
     ESP_LOGW(TAG, "Błędna suma kontrolna: %s", hex_str(this->rx_.data(), n).c_str());
     return;
   }
   ESP_LOGV(TAG, "RX %s", hex_str(this->rx_.data(), n).c_str());
+  this->rx_valid_frames_++;
   this->consecutive_timeouts_ = 0;
   const uint8_t type = this->rx_[1];
   const uint8_t *p = this->rx_.data() + 5;
