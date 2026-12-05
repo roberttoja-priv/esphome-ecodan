@@ -56,13 +56,14 @@ SENSORS = {
     "compressor_run_hours": ("h", "duration", "total_increasing", 0, "mdi:timer-outline"),
     "refrigerant_fault_code": (None, None, None, 0, "mdi:alert-circle-outline", DIAG),
     "fault_code_number": (None, None, None, 0, "mdi:alert-circle-outline", DIAG),
-    # --- energia dzienna (FTC liczy od północy) ---
-    "energy_consumed_heating": ("kWh", "energy", "total_increasing", 2),
-    "energy_consumed_cooling": ("kWh", "energy", "total_increasing", 2),
-    "energy_consumed_dhw": ("kWh", "energy", "total_increasing", 2),
-    "energy_delivered_heating": ("kWh", "energy", "total_increasing", 2),
-    "energy_delivered_cooling": ("kWh", "energy", "total_increasing", 2),
-    "energy_delivered_dhw": ("kWh", "energy", "total_increasing", 2),
+    # --- energia za POPRZEDNIĄ dobę: FTC aktualizuje wartość raz dziennie, tuż przed północą ---
+    # bez state_class: to nie jest licznik narastający (zmienia się w obie strony)
+    "energy_consumed_heating": ("kWh", "energy", None, 2),
+    "energy_consumed_cooling": ("kWh", "energy", None, 2),
+    "energy_consumed_dhw": ("kWh", "energy", None, 2),
+    "energy_delivered_heating": ("kWh", "energy", None, 2),
+    "energy_delivered_cooling": ("kWh", "energy", None, 2),
+    "energy_delivered_dhw": ("kWh", "energy", None, 2),
     "cop_heating": (None, None, "measurement", 2, "mdi:chart-line"),
     "cop_dhw": (None, None, "measurement", 2, "mdi:chart-line"),
     "cop_total": (None, None, "measurement", 2, "mdi:chart-line"),

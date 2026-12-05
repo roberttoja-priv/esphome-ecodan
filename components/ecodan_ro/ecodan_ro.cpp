@@ -589,14 +589,17 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->pub_(SensorId::ZONE1_FLOW_SETPOINT, t100(p, 5));
       this->pub_(SensorId::ZONE2_FLOW_SETPOINT, t100(p, 7));
       this->pub_(SensorId::LEGIONELLA_SETPOINT, t100(p, 9));
-      this->pub_(SensorId::DHW_MAX_TEMP_DROP, half_m40(p[11]));
-      this->pub_(SensorId::FLOW_TEMPERATURE_MAX, half_m40(p[12]));
-      this->pub_(SensorId::FLOW_TEMPERATURE_MIN, half_m40(p[13]));
+      this->pub_(SensorId::DHW_MAX_TEMP_DROP, (p[11] - 40.0f) / 2.0f);
+      this->pub_(SensorId::FLOW_TEMPERATURE_MAX, (p[12] - 40.0f) / 2.0f);
+      this->pub_(SensorId::FLOW_TEMPERATURE_MIN, (p[13] - 40.0f) / 2.0f);
       break;
     case 0x0B:
-      this->st_room_temp_ = t100(p, 1);
-      this->pub_(SensorId::ZONE1_ROOM_TEMPERATURE, this->st_room_temp_);
-      this->pub_(SensorId::ZONE2_ROOM_TEMPERATURE, t100(p, 3));
+      // 0xF0 = czujnik nie występuje w instalacji
+      this->st_room_temp_ = p[1] != 0xF0 ? t100(p, 1) : NAN;
+      if (std::isfinite(this->st_room_temp_))
+        this->pub_(SensorId::ZONE1_ROOM_TEMPERATURE, this->st_room_temp_);
+      if (p[3] != 0xF0)
+        this->pub_(SensorId::ZONE2_ROOM_TEMPERATURE, t100(p, 3));
       this->pub_(SensorId::REFRIGERANT_LIQUID_TEMPERATURE, t100(p, 8));
       this->pub_(SensorId::OUTSIDE_TEMPERATURE, half_m40(p[11]));
       break;
@@ -644,7 +647,7 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->pub_(BinarySensorId::BOOSTER_HEATER_1, p[2] != 0);
       this->pub_(BinarySensorId::BOOSTER_HEATER_2, p[3] != 0);
       this->pub_(BinarySensorId::IMMERSION_HEATER, p[5] != 0);
-      this->pub_(SensorId::FLOW_RATE, p[11]);
+      this->pub_(SensorId::FLOW_RATE, p[12]);  // zgodnie z gekkekoe (bajt 11 = zawsze 0)
       break;
     case 0x15:
       this->pub_(BinarySensorId::WATER_PUMP_1, p[1] != 0);
@@ -652,7 +655,7 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->pub_(BinarySensorId::WATER_PUMP_3, p[5] != 0);
       this->pub_(BinarySensorId::THREE_WAY_VALVE_1, p[6] != 0);
       this->pub_(BinarySensorId::THREE_WAY_VALVE_2, p[7] != 0);
-      this->pub_(TextSensorId::MIXING_VALVE_STATUS, mixing_valve_str(p[10]));
+      this->pub_(TextSensorId::MIXING_VALVE_STATUS, mixing_valve_str(p[11]));
       break;
     case 0x16:
       this->pub_(BinarySensorId::WATER_PUMP_4, p[1] != 0);

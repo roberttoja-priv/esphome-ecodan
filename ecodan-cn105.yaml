@@ -123,16 +123,16 @@ sensor:
     compressor_run_hours: {name: "Czas pracy sprężarki"}
     refrigerant_fault_code: {name: "Kod błędu czynnika"}
     fault_code_number: {name: "Kod błędu (liczbowy)"}
-    # energia dzienna (zeruje się o północy wg zegara FTC)
-    energy_consumed_heating: {name: "Energia pobrana – CO (dziś)"}
-    energy_consumed_cooling: {name: "Energia pobrana – chłodzenie (dziś)", disabled_by_default: true}
-    energy_consumed_dhw: {name: "Energia pobrana – CWU (dziś)"}
-    energy_delivered_heating: {name: "Energia oddana – CO (dziś)"}
-    energy_delivered_cooling: {name: "Energia oddana – chłodzenie (dziś)", disabled_by_default: true}
-    energy_delivered_dhw: {name: "Energia oddana – CWU (dziś)"}
-    cop_heating: {name: "COP CO (dziś)"}
-    cop_dhw: {name: "COP CWU (dziś)"}
-    cop_total: {name: "COP łącznie (dziś)"}
+    # energia za poprzednią dobę (FTC aktualizuje raz dziennie, ok. północy)
+    energy_consumed_heating: {name: "Energia pobrana – CO (wczoraj)"}
+    energy_consumed_cooling: {name: "Energia pobrana – chłodzenie (wczoraj)", disabled_by_default: true}
+    energy_consumed_dhw: {name: "Energia pobrana – CWU (wczoraj)"}
+    energy_delivered_heating: {name: "Energia oddana – CO (wczoraj)"}
+    energy_delivered_cooling: {name: "Energia oddana – chłodzenie (wczoraj)", disabled_by_default: true}
+    energy_delivered_dhw: {name: "Energia oddana – CWU (wczoraj)"}
+    cop_heating: {name: "COP CO (wczoraj)"}
+    cop_dhw: {name: "COP CWU (wczoraj)"}
+    cop_total: {name: "COP łącznie (wczoraj)"}
     # diagnostyka łącza CN105
     rx_bytes: {name: "CN105 odebrane bajty"}
     rx_valid_frames: {name: "CN105 poprawne ramki"}

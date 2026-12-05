@@ -4,7 +4,7 @@ Własny komponent `ecodan_ro` dla pomp Mitsubishi Ecodan (powietrze-woda, FTC4�
 
 ## Co robi
 
-**Odczyt (wszystko, co znany protokół udostępnia):** temperatury instalacji (zasilanie/powrót, CWU, strefy, bufor THW10, kocioł), obieg chłodniczy (TH2/3/4/6/8/32/33, skraplanie, przegrzanie, dochłodzenie), sprężarka (Hz, godziny pracy), przepływ, moc, nastawy, tryby, flagi (odszranianie, wymuszenie, zakazy, urlop, server control), pompy, zawory, grzałki, wejścia termostatów, kody błędów, zegar i firmware FTC, energia dzienna pobrana/oddana + COP.
+**Odczyt (wszystko, co znany protokół udostępnia):** temperatury instalacji (zasilanie/powrót, CWU, strefy, bufor THW10, kocioł), obieg chłodniczy (TH2/3/4/6/8/32/33, skraplanie, przegrzanie, dochłodzenie), sprężarka (Hz, godziny pracy), przepływ, moc, nastawy, tryby, flagi (odszranianie, wymuszenie, zakazy, urlop, server control), pompy, zawory, grzałki, wejścia termostatów, kody błędów, zegar i firmware FTC, energia pobrana/oddana za poprzednią dobę + COP.
 
 **Sterowanie (tylko to):**
 | Encja | Ramka CN105 |
@@ -49,6 +49,6 @@ Offsety pochodzą z dokumentacji protokołu (`protocol.md` w repo gekkekoe), a s
 - **Dochłodzenie / TH3 / TH6 / TH32** (`0x0F`) – skala `÷2 − 39`; pola dostępne od FTC6, część tylko FTC7.
 - **Kod błędu** – `8000` traktowany jako „brak błędu”.
 - **Histereza CWU / zasilanie min/maks** (`0x09`) – skala `÷2 − 40`.
-- **Energia dzienna** – `uint16 kWh + setne`; reset o północy wg zegara FTC.
+- **Energia** – `uint16 kWh + setne`; FTC podaje sumę za poprzednią dobę, aktualizowaną raz dziennie ok. północy.
 
 Logi `VERBOSE` pokazują surowe ramki TX/RX.
