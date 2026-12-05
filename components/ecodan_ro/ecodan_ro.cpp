@@ -59,6 +59,13 @@ const char *const EcodanRO::DHW_MODE_OPTIONS[2] = {"Normalny", "Eko"};
 static inline int16_t s16(const uint8_t *p, size_t i) { return static_cast<int16_t>((p[i] << 8) | p[i + 1]); }
 static inline uint16_t u16(const uint8_t *p, size_t i) { return static_cast<uint16_t>((p[i] << 8) | p[i + 1]); }
 static inline float t100(const uint8_t *p, size_t i) { return s16(p, i) / 100.0f; }
+// temperatura z termistora wody: bajt i+2 = surowy odczyt A/D; poza zakresem = czujnik rozwarty/zwarty/brak
+static inline float therm(const uint8_t *p, size_t i, uint8_t open_max, uint8_t short_min) {
+  const uint8_t ad = p[i + 2];
+  if (ad <= open_max || ad >= short_min)
+    return NAN;
+  return t100(p, i);
+}
 static inline float half_m40(uint8_t v) { return v / 2.0f - 40.0f; }
 static inline float half_m39(uint8_t v) { return v / 2.0f - 39.0f; }
 // energia: uint16 kWh + bajt setnych
@@ -604,26 +611,30 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->pub_(SensorId::OUTSIDE_TEMPERATURE, half_m40(p[11]));
       break;
     case 0x0C:
-      this->flow_t_ = t100(p, 1);
-      this->return_t_ = t100(p, 4);
+      this->flow_t_ = therm(p, 1, 11, 226);
+      this->return_t_ = therm(p, 4, 11, 226);
+      this->st_dhw_temp_ = therm(p, 7, 11, 226);
       this->pub_(SensorId::FLOW_TEMPERATURE, this->flow_t_);
       this->pub_(SensorId::RETURN_TEMPERATURE, this->return_t_);
-      this->st_dhw_temp_ = t100(p, 7);
       this->pub_(SensorId::DHW_TEMPERATURE, this->st_dhw_temp_);
-      this->pub_(SensorId::DHW_TEMPERATURE_2, t100(p, 10));
+      this->pub_(SensorId::DHW_TEMPERATURE_2, therm(p, 10, 11, 226));
       break;
-    case 0x0D:
-      this->pub_(SensorId::ZONE1_FLOW_TEMPERATURE, t100(p, 1));
-      this->pub_(SensorId::ZONE1_RETURN_TEMPERATURE, t100(p, 4));
-      this->pub_(SensorId::ZONE2_FLOW_TEMPERATURE, t100(p, 7));
-      this->pub_(SensorId::ZONE2_RETURN_TEMPERATURE, t100(p, 10));
+    case 0x0D: {
+      const float z1f = therm(p, 1, 11, 226), z1r = therm(p, 4, 11, 226);
+      this->pub_(SensorId::ZONE1_FLOW_TEMPERATURE, z1f);
+      this->pub_(SensorId::ZONE1_RETURN_TEMPERATURE, z1r);
+      if (std::isfinite(z1f) && std::isfinite(z1r))
+        this->pub_(SensorId::ZONE1_FLOW_RETURN_DELTA, roundf((z1f - z1r) * 10.0f) / 10.0f);
+      this->pub_(SensorId::ZONE2_FLOW_TEMPERATURE, therm(p, 7, 11, 226));
+      this->pub_(SensorId::ZONE2_RETURN_TEMPERATURE, therm(p, 10, 11, 226));
       break;
+    }
     case 0x0E:
-      this->pub_(SensorId::BOILER_FLOW_TEMPERATURE, t100(p, 1));
-      this->pub_(SensorId::BOILER_RETURN_TEMPERATURE, t100(p, 4));
+      this->pub_(SensorId::BOILER_FLOW_TEMPERATURE, therm(p, 1, 2, 238));
+      this->pub_(SensorId::BOILER_RETURN_TEMPERATURE, therm(p, 4, 2, 238));
       break;
     case 0x0F:  // FTC6+ (część pól tylko FTC7)
-      this->pub_(SensorId::MIXING_TANK_TEMPERATURE, t100(p, 1));
+      this->pub_(SensorId::MIXING_TANK_TEMPERATURE, therm(p, 1, 2, 238));
       this->pub_(SensorId::CONDENSING_TEMPERATURE, t100(p, 4));
       this->pub_(SensorId::DISCHARGE_TEMPERATURE, p[7]);
       this->pub_(SensorId::LIQUID_PIPE_TEMPERATURE, half_m39(p[8]));
@@ -984,7 +995,7 @@ void EcodanRO::pub_(SensorId id, float v) {
   auto *s = this->sensors_[static_cast<size_t>(id)];
   if (s == nullptr)
     return;
-  if (s->has_state() && s->get_raw_state() == v)
+  if (s->has_state() && (s->get_raw_state() == v || (std::isnan(v) && std::isnan(s->get_raw_state()))))
     return;
   s->publish_state(v);
 }

@@ -21,6 +21,7 @@ SENSORS = {
     "zone2_room_temperature": T,                   # 0x0B[3-4]
     "zone1_flow_temperature": T,                   # 0x0D THW6
     "zone1_return_temperature": T,                 # 0x0D THW7
+    "zone1_flow_return_delta": ("K", None, "measurement", 1, "mdi:delta"),  # THW6 - THW7
     "zone2_flow_temperature": T,                   # 0x0D THW8
     "zone2_return_temperature": T,                 # 0x0D THW9
     "boiler_flow_temperature": T,                  # 0x0E THWB1
