@@ -365,6 +365,23 @@ void EcodanRO::on_cycle_complete_() {
   if (std::isfinite(this->flow_t_) && std::isfinite(this->return_t_))
     this->pub_(SensorId::FLOW_RETURN_DELTA, roundf((this->flow_t_ - this->return_t_) * 10.0f) / 10.0f);
 
+  // strata temperatury zasilania na buforze: zasilanie z pompy - zasilanie podłogówki
+  if (std::isfinite(this->flow_t_) && std::isfinite(this->z1_flow_t_))
+    this->pub_(SensorId::BUFFER_SUPPLY_LOSS, roundf((this->flow_t_ - this->z1_flow_t_) * 10.0f) / 10.0f);
+
+  // szacowany przepływ podłogówki z bilansu ciepła: Q_pierw * dT_pompy / dT_podłogi
+  // liczony tylko przy pracy obiegu pierwotnego i wyraźnych deltach (czujniki mają rozdzielczość 0,5°C)
+  {
+    const float dt_hp = this->flow_t_ - this->return_t_;
+    const float dt_uf = this->z1_flow_t_ - this->z1_return_t_;
+    float est = NAN;
+    if (std::isfinite(dt_hp) && std::isfinite(dt_uf) && this->flow_rate_ > 0 && dt_hp >= 1.5f && dt_uf >= 1.5f)
+      est = roundf(this->flow_rate_ * dt_hp / dt_uf);
+    if (est > 150.0f)
+      est = NAN;
+    this->pub_(SensorId::ZONE1_ESTIMATED_FLOW_RATE, est);
+  }
+
   auto cop = [](float del, float cons) -> float {
     if (!std::isfinite(del) || !std::isfinite(cons) || cons < 0.05f)
       return NAN;
@@ -617,6 +634,8 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       break;
     case 0x0D: {
       const float z1f = therm(p, 1, 11, 226), z1r = therm(p, 4, 11, 226);
+      this->z1_flow_t_ = z1f;
+      this->z1_return_t_ = z1r;
       this->pub_(SensorId::ZONE1_FLOW_TEMPERATURE, z1f);
       this->pub_(SensorId::ZONE1_RETURN_TEMPERATURE, z1r);
       if (std::isfinite(z1f) && std::isfinite(z1r))
@@ -654,6 +673,7 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->pub_(BinarySensorId::BOOSTER_HEATER_1, p[2] != 0);
       this->pub_(BinarySensorId::BOOSTER_HEATER_2, p[3] != 0);
       this->pub_(BinarySensorId::IMMERSION_HEATER, p[5] != 0);
+      this->flow_rate_ = p[12];
       this->pub_(SensorId::FLOW_RATE, p[12]);  // zgodnie z gekkekoe (bajt 11 = zawsze 0)
       break;
     case 0x15:

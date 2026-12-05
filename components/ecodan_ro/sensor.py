@@ -22,6 +22,8 @@ SENSORS = {
     "zone1_flow_temperature": T,                   # 0x0D THW6
     "zone1_return_temperature": T,                 # 0x0D THW7
     "zone1_flow_return_delta": ("K", None, "measurement", 1, "mdi:delta"),  # THW6 - THW7
+    "buffer_supply_loss": ("K", None, "measurement", 1, "mdi:thermometer-minus"),  # THW1 - THW6
+    "zone1_estimated_flow_rate": ("L/min", "volume_flow_rate", "measurement", 0, "mdi:waves-arrow-right"),
     "zone2_flow_temperature": T,                   # 0x0D THW8
     "zone2_return_temperature": T,                 # 0x0D THW9
     "boiler_flow_temperature": T,                  # 0x0E THWB1

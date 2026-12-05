@@ -213,6 +213,8 @@ class EcodanRO : public Component, public uart::UARTDevice {
   uint32_t last_room_sp_cmd_{0};
   float pending_room_sp_{NAN};
   float flow_t_{NAN}, return_t_{NAN};
+  float z1_flow_t_{NAN}, z1_return_t_{NAN};
+  float flow_rate_{0};
   float e_cons_heat_{NAN}, e_cons_cool_{NAN}, e_cons_dhw_{NAN};
   float e_del_heat_{NAN}, e_del_cool_{NAN}, e_del_dhw_{NAN};
 

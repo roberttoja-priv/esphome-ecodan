@@ -95,6 +95,8 @@ sensor:
     zone1_flow_temperature: {name: "Podłogówka zasilanie (THW6)"}
     zone1_return_temperature: {name: "Podłogówka powrót (THW7)"}
     zone1_flow_return_delta: {name: "Podłogówka delta T"}
+    buffer_supply_loss: {name: "Strata na buforze"}
+    zone1_estimated_flow_rate: {name: "Podłogówka przepływ (szacowany)"}
     boiler_flow_temperature: {name: "Kocioł zasilanie (THWB1)", disabled_by_default: true}
     boiler_return_temperature: {name: "Kocioł powrót (THWB2)", disabled_by_default: true}
     mixing_tank_temperature: {name: "Temperatura bufora (THW10)"}
