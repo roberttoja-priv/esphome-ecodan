@@ -59,13 +59,9 @@ const char *const EcodanRO::DHW_MODE_OPTIONS[2] = {"Normalny", "Eko"};
 static inline int16_t s16(const uint8_t *p, size_t i) { return static_cast<int16_t>((p[i] << 8) | p[i + 1]); }
 static inline uint16_t u16(const uint8_t *p, size_t i) { return static_cast<uint16_t>((p[i] << 8) | p[i + 1]); }
 static inline float t100(const uint8_t *p, size_t i) { return s16(p, i) / 100.0f; }
-// temperatura z termistora wody: bajt i+2 = surowy odczyt A/D; poza zakresem = czujnik rozwarty/zwarty/brak
-static inline float therm(const uint8_t *p, size_t i, uint8_t open_max, uint8_t short_min) {
-  const uint8_t ad = p[i + 2];
-  if (ad <= open_max || ad >= short_min)
-    return NAN;
-  return t100(p, i);
-}
+// Odczyt termistora wody. Bez walidacji bajtu A/D: progi z gekkekoe odrzucały poprawne
+// odczyty na tej instalacji (THW1/THW2/THW5/THW10), więc zwracamy wartość wprost.
+static inline float therm(const uint8_t *p, size_t i, uint8_t, uint8_t) { return t100(p, i); }
 static inline float half_m40(uint8_t v) { return v / 2.0f - 40.0f; }
 static inline float half_m39(uint8_t v) { return v / 2.0f - 39.0f; }
 // energia: uint16 kWh + bajt setnych
