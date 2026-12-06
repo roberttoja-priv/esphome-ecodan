@@ -92,6 +92,9 @@ enum class BinarySensorId : uint8_t {
   THERMOSTAT_IN6,
   THERMOSTAT_IN5_OUTDOOR,
   DHW_SCHEDULE_BLOCK_ACTIVE,
+  DIP_COOLING_ENABLED,
+  DIP_MIXING_TANK,
+  DIP_MIXING_VALVE,
   COUNT_,
 };
 
@@ -109,6 +112,13 @@ enum class TextSensorId : uint8_t {
   FIRMWARE_VERSION,
   FTC_VERSION,
   DHW_SCHEDULE_STATUS,
+  DIP_SW1,
+  DIP_SW2,
+  DIP_SW3,
+  DIP_SW4,
+  DIP_SW5,
+  DIP_SW6,
+  DIP_SW7,
   COUNT_,
 };
 

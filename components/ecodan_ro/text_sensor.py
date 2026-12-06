@@ -22,6 +22,13 @@ TEXT_SENSORS = {
     "firmware_version": ("mdi:chip", DIAG),                # 0x01[7-8]
     "ftc_version": ("mdi:chip", DIAG),                     # 0xC9[6]
     "dhw_schedule_status": ("mdi:calendar-clock", None),   # stan logiki harmonogramu
+    "dip_sw1": ("mdi:dip-switch", DIAG),                 # 0x11 – pozycje 1→8 (1 = ON)
+    "dip_sw2": ("mdi:dip-switch", DIAG),                 # 0x11 – pozycje 1→8 (1 = ON)
+    "dip_sw3": ("mdi:dip-switch", DIAG),                 # 0x11 – pozycje 1→8 (1 = ON)
+    "dip_sw4": ("mdi:dip-switch", DIAG),                 # 0x11 – pozycje 1→8 (1 = ON)
+    "dip_sw5": ("mdi:dip-switch", DIAG),                 # 0x11 – pozycje 1→8 (1 = ON)
+    "dip_sw6": ("mdi:dip-switch", DIAG),                 # 0x11 – pozycje 1→8 (1 = ON)
+    "dip_sw7": ("mdi:dip-switch", DIAG),                 # 0x11 – pozycje 1→8 (1 = ON)
 }
 
 

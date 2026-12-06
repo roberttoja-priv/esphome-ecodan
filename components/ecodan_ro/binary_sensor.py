@@ -34,6 +34,9 @@ BINARY_SENSORS = {
     "thermostat_in6": (None, "mdi:thermostat", None),     # 0x10[2]
     "thermostat_in5_outdoor": (None, "mdi:thermostat", None),  # 0x10[3]
     "dhw_schedule_block_active": (None, "mdi:calendar-lock", None),  # stan logiki harmonogramu
+    "dip_cooling_enabled": (None, "mdi:snowflake", DIAG),          # SW2-4
+    "dip_mixing_tank": (None, "mdi:storage-tank", DIAG),           # SW2-6 (bufor z THW10)
+    "dip_mixing_valve": (None, "mdi:valve", DIAG),                 # SW2-7 i !SW3-6
 }
 
 

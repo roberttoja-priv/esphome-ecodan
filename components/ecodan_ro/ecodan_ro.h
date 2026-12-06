@@ -196,6 +196,7 @@ class EcodanRO : public Component, public uart::UARTDevice {
   uint32_t last_cycle_start_{0};
   bool hw_config_received_{false};
   uint8_t hw_config_attempts_{0};
+  uint32_t config_cycle_counter_{0};
 
   // stan pompy potrzebny do logiki sterowania
   bool have_0x26_{false};

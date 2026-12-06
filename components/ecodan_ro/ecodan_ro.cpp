@@ -22,6 +22,8 @@ static constexpr uint8_t PKT_GET_REQ = 0x42;
 static constexpr uint8_t PKT_CONNECT_REQ = 0x5A;
 static constexpr uint8_t PKT_SET_RES = 0x61;
 static constexpr uint8_t PKT_GET_RES = 0x62;
+static constexpr uint8_t PKT_CONFIG_REQ = 0x5B;  // konfiguracja sprzętowa (0xC9)
+static constexpr uint8_t PKT_CONFIG_RES = 0x7B;
 static constexpr uint8_t PKT_CONNECT_RES = 0x7A;
 
 static constexpr uint8_t CMD_SET_SETTINGS = 0x32;  // zasilanie, tryby, nastawy
@@ -343,7 +345,7 @@ void EcodanRO::loop() {
     this->poll_queue_.pop_front();
     Payload p{};
     p[0] = cmd;
-    this->send_frame_(PKT_GET_REQ, p);
+    this->send_frame_(cmd == 0xC9 ? PKT_CONFIG_REQ : PKT_GET_REQ, p);
     this->expect_ = Expect::GET;
     this->expect_cmd_ = cmd;
   }
@@ -354,7 +356,9 @@ void EcodanRO::start_cycle_() {
   this->cycle_active_ = true;
   for (uint8_t c : POLL_COMMANDS)
     this->poll_queue_.push_back(c);
-  if (!this->hw_config_received_ && this->hw_config_attempts_ < 5) {
+  // konfiguracja (wersja FTC, przełączniki DIP) – na starcie, potem co ok. 60 cykli
+  if (this->config_cycle_counter_++ % 60 == 0 || (!this->hw_config_received_ && this->hw_config_attempts_ < 5)) {
+    this->poll_queue_.push_back(0x11);
     this->poll_queue_.push_back(0xC9);
     this->hw_config_attempts_++;
   }
@@ -542,6 +546,7 @@ void EcodanRO::handle_frame_() {
       break;
 
     case PKT_GET_RES:
+    case PKT_CONFIG_RES:
       if (len >= 16)
         this->parse_get_(p, len);
       if (this->expect_ == Expect::GET && len >= 1 && p[0] == this->expect_cmd_)
@@ -769,6 +774,21 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->pub_(SensorId::ENERGY_DELIVERED_COOLING, this->e_del_cool_);
       this->pub_(SensorId::ENERGY_DELIVERED_DHW, this->e_del_dhw_);
       break;
+    case 0x11: {  // przełączniki DIP: bajty 1,3,5,...,13 = SW1..SW7, bit0 = przełącznik 1
+      for (uint8_t sw = 0; sw < 7; sw++) {
+        const uint8_t v = p[1 + 2 * sw];
+        char buf[12];
+        for (uint8_t b = 0; b < 8; b++)
+          buf[b] = (v >> b) & 1 ? '1' : '0';
+        buf[8] = 0;
+        this->pub_(static_cast<TextSensorId>(static_cast<uint8_t>(TextSensorId::DIP_SW1) + sw), buf);
+      }
+      const uint8_t sw2 = p[3], sw3 = p[5];
+      this->pub_(BinarySensorId::DIP_COOLING_ENABLED, (sw2 >> 3) & 1);          // SW2-4
+      this->pub_(BinarySensorId::DIP_MIXING_TANK, (sw2 >> 5) & 1);              // SW2-6
+      this->pub_(BinarySensorId::DIP_MIXING_VALVE, ((sw2 >> 6) & 1) && !((sw3 >> 5) & 1));  // SW2-7 i !SW3-6
+      break;
+    }
     case 0xC9:
       this->hw_config_received_ = true;
       this->pub_(TextSensorId::FTC_VERSION, ftc_version_str(p[6]));

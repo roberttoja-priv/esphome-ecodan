@@ -99,7 +99,6 @@ sensor:
     zone1_estimated_flow_rate: {name: "Podłogówka przepływ (szacowany)"}
     boiler_flow_temperature: {name: "Kocioł zasilanie (THWB1)", disabled_by_default: true}
     boiler_return_temperature: {name: "Kocioł powrót (THWB2)", disabled_by_default: true}
-    mixing_tank_temperature: {name: "Temperatura bufora (THW10)"}
     # obieg chłodniczy
     refrigerant_liquid_temperature: {name: "Czynnik – ciecz (TH2)"}
     condensing_temperature: {name: "Temperatura skraplania"}
@@ -174,6 +173,9 @@ binary_sensor:
     thermostat_in6: {name: "Termostat IN6", disabled_by_default: true}
     thermostat_in5_outdoor: {name: "Termostat zewn. IN5", disabled_by_default: true}
     dhw_schedule_block_active: {name: "Harmonogram CWU – blokada aktywna"}
+    dip_cooling_enabled: {name: "DIP SW2-4 chłodzenie"}
+    dip_mixing_tank: {name: "DIP SW2-6 bufor (THW10)"}
+    dip_mixing_valve: {name: "DIP SW2-7 zawór mieszający"}
 
 text_sensor:
   - platform: ecodan_ro
@@ -187,6 +189,13 @@ text_sensor:
     firmware_version: {name: "Firmware FTC"}
     ftc_version: {name: "Wersja FTC"}
     dhw_schedule_status: {name: "Harmonogram CWU – status"}
+    dip_sw1: {name: "DIP SW1 (1→8)"}
+    dip_sw2: {name: "DIP SW2 (1→8)"}
+    dip_sw3: {name: "DIP SW3 (1→8)"}
+    dip_sw4: {name: "DIP SW4 (1→8)"}
+    dip_sw5: {name: "DIP SW5 (1→8)"}
+    dip_sw6: {name: "DIP SW6 (1→8)"}
+    dip_sw7: {name: "DIP SW7 (1→8)"}
 
 # ---------------------------------------------------------------------
 #  STEROWANIE (wyłącznie to, co poniżej)
