@@ -783,10 +783,11 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
         buf[8] = 0;
         this->pub_(static_cast<TextSensorId>(static_cast<uint8_t>(TextSensorId::DIP_SW1) + sw), buf);
       }
-      const uint8_t sw2 = p[3], sw3 = p[5];
-      this->pub_(BinarySensorId::DIP_COOLING_ENABLED, (sw2 >> 3) & 1);          // SW2-4
-      this->pub_(BinarySensorId::DIP_MIXING_TANK, (sw2 >> 5) & 1);              // SW2-6
-      this->pub_(BinarySensorId::DIP_MIXING_VALVE, ((sw2 >> 6) & 1) && !((sw3 >> 5) & 1));  // SW2-7 i !SW3-6
+      for (uint8_t i = 0; i < 56; i++) {
+        auto *bs = this->dip_bs_[i];
+        if (bs != nullptr)
+          bs->publish_state((p[1 + 2 * (i / 8)] >> (i % 8)) & 1);
+      }
       break;
     }
     case 0xC9:

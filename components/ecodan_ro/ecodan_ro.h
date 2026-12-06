@@ -90,6 +90,11 @@ class EcodanRO : public Component, public uart::UARTDevice {
   void set_read_only(bool v) { this->read_only_ = v; }
   void set_poll_interval(uint32_t ms) { this->poll_interval_ = ms; }
   void set_sensor(SensorId id, sensor::Sensor *s) { this->sensors_[static_cast<size_t>(id)] = s; }
+  /// pojedynczy przełącznik DIP: blok 1..7, pozycja 1..8
+  void set_dip_binary_sensor(uint8_t block, uint8_t pos, binary_sensor::BinarySensor *s) {
+    if (block >= 1 && block <= 7 && pos >= 1 && pos <= 8)
+      this->dip_bs_[(block - 1) * 8 + (pos - 1)] = s;
+  }
   void set_binary_sensor(BinarySensorId id, binary_sensor::BinarySensor *s) {
     this->binary_sensors_[static_cast<size_t>(id)] = s;
   }
@@ -197,6 +202,7 @@ class EcodanRO : public Component, public uart::UARTDevice {
   bool hw_config_received_{false};
   uint8_t hw_config_attempts_{0};
   uint32_t config_cycle_counter_{0};
+  std::array<binary_sensor::BinarySensor *, 56> dip_bs_{};
 
   // stan pompy potrzebny do logiki sterowania
   bool have_0x26_{false};

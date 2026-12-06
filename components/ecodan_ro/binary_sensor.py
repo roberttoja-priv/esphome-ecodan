@@ -34,9 +34,6 @@ BINARY_SENSORS = {
     "thermostat_in6": (None, "mdi:thermostat", None),     # 0x10[2]
     "thermostat_in5_outdoor": (None, "mdi:thermostat", None),  # 0x10[3]
     "dhw_schedule_block_active": (None, "mdi:calendar-lock", None),  # stan logiki harmonogramu
-    "dip_cooling_enabled": (None, "mdi:snowflake", DIAG),          # SW2-4
-    "dip_mixing_tank": (None, "mdi:storage-tank", DIAG),           # SW2-6 (bufor z THW10)
-    "dip_mixing_valve": (None, "mdi:valve", DIAG),                 # SW2-7 i !SW3-6
 }
 
 
@@ -52,16 +49,24 @@ def _schema(spec):
     return binary_sensor.binary_sensor_schema(**kw)
 
 
+# pojedyncze przełączniki DIP: dip_sw<blok>_<pozycja>, np. dip_sw2_6 (ON = włączony)
+DIP_KEYS = {f"dip_sw{blk}_{pos}": (blk, pos) for blk in range(1, 8) for pos in range(1, 9)}
+
 CONFIG_SCHEMA = cv.Schema(
     {
         cv.GenerateID(CONF_ECODAN_ID): cv.use_id(EcodanRO),
         **{cv.Optional(k): _schema(v) for k, v in BINARY_SENSORS.items()},
+        **{cv.Optional(k): _schema((None, "mdi:dip-switch", DIAG)) for k in DIP_KEYS},
     }
 )
 
 
 async def to_code(config):
     parent = await cg.get_variable(config[CONF_ECODAN_ID])
+    for key, (blk, pos) in DIP_KEYS.items():
+        if key in config:
+            bs = await binary_sensor.new_binary_sensor(config[key])
+            cg.add(parent.set_dip_binary_sensor(blk, pos, bs))
     for key in BINARY_SENSORS:
         if key in config:
             bs = await binary_sensor.new_binary_sensor(config[key])

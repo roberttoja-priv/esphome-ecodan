@@ -173,9 +173,40 @@ binary_sensor:
     thermostat_in6: {name: "Termostat IN6", disabled_by_default: true}
     thermostat_in5_outdoor: {name: "Termostat zewn. IN5", disabled_by_default: true}
     dhw_schedule_block_active: {name: "Harmonogram CWU – blokada aktywna"}
-    dip_cooling_enabled: {name: "DIP SW2-4 chłodzenie"}
-    dip_mixing_tank: {name: "DIP SW2-6 bufor (THW10)"}
-    dip_mixing_valve: {name: "DIP SW2-7 zawór mieszający"}
+    # przełączniki DIP FTC (FTC6/FTC7) – ON = funkcja włączona; tylko diagnostyka
+    dip_sw1_1: {name: "DIP SW1-1 Kocioł podłączony"}
+    dip_sw1_2: {name: "DIP SW1-2 Maks. temp. wody z PC 60°C (OFF = 55°C)"}
+    dip_sw1_3: {name: "DIP SW1-3 Zasobnik CWU"}
+    dip_sw1_4: {name: "DIP SW1-4 Grzałka zasobnika"}
+    dip_sw1_5: {name: "DIP SW1-5 Grzałka przepływowa"}
+    dip_sw1_6: {name: "DIP SW1-6 Grzałka przepływowa także dla CWU"}
+    dip_sw1_7: {name: "DIP SW1-7 Jednostka zewn. monoblok (OFF = split)"}
+    dip_sw1_8: {name: "DIP SW1-8 Bezprzewodowy sterownik pokojowy"}
+    dip_sw2_1: {name: "DIP SW2-1 IN1 termostat – stop przy rozwarciu"}
+    dip_sw2_2: {name: "DIP SW2-2 IN2 czujnik przepływu – błąd przy rozwarciu"}
+    dip_sw2_3: {name: "DIP SW2-3 Ograniczenie mocy grzałki przepływowej"}
+    dip_sw2_4: {name: "DIP SW2-4 Chłodzenie"}
+    dip_sw2_5: {name: "DIP SW2-5 Rezerwowe źródło ciepła przy awarii PC"}
+    dip_sw2_6: {name: "DIP SW2-6 Zbiornik buforowy (mixing tank, THW10)"}
+    dip_sw2_7: {name: "DIP SW2-7 Sterowanie 2 strefami"}
+    dip_sw2_8: {name: "DIP SW2-8 Przepływomierz"}
+    dip_sw3_1: {name: "DIP SW3-1 IN6 termostat 2 – stop przy rozwarciu"}
+    dip_sw3_2: {name: "DIP SW3-2 IN3/IN7 czujniki przepływu – błąd przy rozwarciu"}
+    dip_sw3_4: {name: "DIP SW3-4 Licznik energii elektrycznej"}
+    dip_sw3_5: {name: "DIP SW3-5 Funkcja grzania"}
+    dip_sw3_6: {name: "DIP SW3-6 Zawór 2-strefowy ON/OFF"}
+    dip_sw3_7: {name: "DIP SW3-7 Wymiennik CWU płytowy (OFF = wężownica)"}
+    dip_sw3_8: {name: "DIP SW3-8 Licznik ciepła"}
+    dip_sw4_1: {name: "DIP SW4-1 Kaskada jednostek zewnętrznych"}
+    dip_sw4_2: {name: "DIP SW4-2 Kaskada – jednostka nadrzędna"}
+    dip_sw4_3: {name: "DIP SW4-3 Tylko chłodzenie"}
+    dip_sw4_4: {name: "DIP SW4-4 Praca tylko obiegu wody (instalacja)"}
+    dip_sw4_5: {name: "DIP SW4-5 Tryb awaryjny – tylko grzałki"}
+    dip_sw4_6: {name: "DIP SW4-6 Tryb awaryjny – kocioł"}
+    dip_sw5_1: {name: "DIP SW5-1 Ochrona CWU przed przegrzaniem (L4)"}
+    dip_sw5_2: {name: "DIP SW5-2 Zaawansowana autoadaptacja"}
+    dip_sw6_3: {name: "DIP SW6-3 Czujnik ciśnienia"}
+    dip_sw6_4: {name: "DIP SW6-4 Wyjście analogowe 0–10 V"}
 
 text_sensor:
   - platform: ecodan_ro
