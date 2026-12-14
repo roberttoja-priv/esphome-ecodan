@@ -919,7 +919,10 @@ void EcodanRO::request_zone1_flow_setpoint(float temp) {
   const uint16_t v = static_cast<uint16_t>(lroundf(temp * 100.0f));
   Payload p{};
   p[0] = CMD_SET_SETTINGS;
-  p[1] = F32_Z1_SETPOINT;  // w trybie "Temperatura zasilania" = temperatura wody strefy 1
+  p[1] = F32_Z1_SETPOINT;
+  // Bajt trybu strefy 1 mówi FTC, który rejestr zapisać: bez niego (0 = pokojowa) FTC
+  // wpisywał wartość do nastawy POKOJOWEJ, a nastawa zasilania zostawała bez zmian.
+  p[6] = 1;  // 1 = sterowanie temperaturą zasilania
   p[10] = v >> 8;
   p[11] = v & 0xFF;
   this->pending_flow_sp_ = temp;
