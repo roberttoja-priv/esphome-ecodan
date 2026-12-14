@@ -269,12 +269,15 @@ void EcodanClimate::update(float current, float target, climate::ClimateAction a
 void EcodanNumber::control(float value) {
   auto *p = this->parent_;
   if (p->is_read_only()) {
-    ESP_LOGW(TAG, "Nastawa CWU zignorowana (read_only)");
+    ESP_LOGW(TAG, "Nastawa zignorowana (read_only)");
     if (this->has_state())
       this->publish_state(this->state);
     return;
   }
-  p->request_dhw_setpoint(value);
+  if (this->type_ == ZONE1_FLOW_SETPOINT)
+    p->request_zone1_flow_setpoint(value);
+  else
+    p->request_dhw_setpoint(value);
 }
 
 // =============================================================== cykl życia
@@ -611,12 +614,28 @@ void EcodanRO::parse_get_(const uint8_t *p, size_t len) {
       this->st_room_setpoint_ = t100(p, 1);
       this->pub_(SensorId::ZONE1_ROOM_SETPOINT, this->st_room_setpoint_);
       this->pub_(SensorId::ZONE2_ROOM_SETPOINT, t100(p, 3));
-      this->pub_(SensorId::ZONE1_FLOW_SETPOINT, t100(p, 5));
+      this->st_z1_flow_setpoint_ = t100(p, 5);
+      this->pub_(SensorId::ZONE1_FLOW_SETPOINT, this->st_z1_flow_setpoint_);
+      if (this->z1_flow_sp_number_ != nullptr) {
+        float shown = this->st_z1_flow_setpoint_;
+        // do potwierdzenia przez FTC pokaż wartość właśnie wysłaną
+        if (std::isfinite(this->pending_flow_sp_)) {
+          if (fabsf(shown - this->pending_flow_sp_) < 0.05f || millis() - this->last_flow_sp_cmd_ > 30000)
+            this->pending_flow_sp_ = NAN;
+          else
+            shown = this->pending_flow_sp_;
+        }
+        if (std::isfinite(shown) && (!this->z1_flow_sp_number_->has_state() ||
+                                     fabsf(this->z1_flow_sp_number_->state - shown) >= 0.05f))
+          this->z1_flow_sp_number_->publish_state(shown);
+      }
       this->pub_(SensorId::ZONE2_FLOW_SETPOINT, t100(p, 7));
       this->pub_(SensorId::LEGIONELLA_SETPOINT, t100(p, 9));
       this->pub_(SensorId::DHW_MAX_TEMP_DROP, (p[11] - 40.0f) / 2.0f);
-      this->pub_(SensorId::FLOW_TEMPERATURE_MAX, (p[12] - 40.0f) / 2.0f);
-      this->pub_(SensorId::FLOW_TEMPERATURE_MIN, (p[13] - 40.0f) / 2.0f);
+      this->st_flow_limit_max_ = (p[12] - 40.0f) / 2.0f;
+      this->st_flow_limit_min_ = (p[13] - 40.0f) / 2.0f;
+      this->pub_(SensorId::FLOW_TEMPERATURE_MAX, this->st_flow_limit_max_);
+      this->pub_(SensorId::FLOW_TEMPERATURE_MIN, this->st_flow_limit_min_);
       break;
     case 0x0B:
       // 0xF0 = czujnik nie występuje w instalacji
@@ -866,6 +885,48 @@ void EcodanRO::request_room_setpoint(float temp) {
   this->pending_room_sp_ = temp;
   this->last_room_sp_cmd_ = millis();
   this->queue_set_(p, "nastawa pokojowa strefy 1");
+  this->poll_queue_.push_front(0x09);  // szybkie potwierdzenie nastawy
+}
+
+void EcodanRO::request_zone1_flow_setpoint(float temp) {
+  auto revert = [this]() {
+    if (this->z1_flow_sp_number_ != nullptr && std::isfinite(this->st_z1_flow_setpoint_))
+      this->z1_flow_sp_number_->publish_state(this->st_z1_flow_setpoint_);  // cofnij w HA
+  };
+  if (!std::isfinite(temp))
+    return;
+  if (!this->connected_ || !this->have_0x26_) {
+    ESP_LOGW(TAG, "Nastawa zasilania zignorowana – brak połączenia z FTC");
+    revert();
+    return;
+  }
+  if (this->st_zone1_mode_ != 1) {
+    // W trybie krzywej / pokojowym ta sama ramka znaczy co innego – nie wysyłamy.
+    ESP_LOGW(TAG, "Nastawa zasilania możliwa tylko w trybie 'Temperatura zasilania' (aktualny tryb: %u)",
+             this->st_zone1_mode_);
+    revert();
+    return;
+  }
+  // zabezpieczenie: zakres zasilania ustawiony w sterowniku FTC (min/max z ramki 0x09)
+  if (std::isfinite(this->st_flow_limit_min_) && temp < this->st_flow_limit_min_) {
+    ESP_LOGW(TAG, "Nastawa %.1f°C poniżej minimum FTC – ustawiam %.1f°C", temp, this->st_flow_limit_min_);
+    temp = this->st_flow_limit_min_;
+  }
+  if (std::isfinite(this->st_flow_limit_max_) && temp > this->st_flow_limit_max_) {
+    ESP_LOGW(TAG, "Nastawa %.1f°C powyżej maksimum FTC – ustawiam %.1f°C", temp, this->st_flow_limit_max_);
+    temp = this->st_flow_limit_max_;
+  }
+  const uint16_t v = static_cast<uint16_t>(lroundf(temp * 100.0f));
+  Payload p{};
+  p[0] = CMD_SET_SETTINGS;
+  p[1] = F32_Z1_SETPOINT;  // w trybie "Temperatura zasilania" = temperatura wody strefy 1
+  p[10] = v >> 8;
+  p[11] = v & 0xFF;
+  this->pending_flow_sp_ = temp;
+  this->last_flow_sp_cmd_ = millis();
+  if (this->z1_flow_sp_number_ != nullptr)
+    this->z1_flow_sp_number_->publish_state(temp);
+  this->queue_set_(p, "nastawa zasilania strefy 1");
   this->poll_queue_.push_front(0x09);  // szybkie potwierdzenie nastawy
 }
 

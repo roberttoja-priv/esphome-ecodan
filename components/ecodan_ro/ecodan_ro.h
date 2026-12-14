@@ -52,8 +52,13 @@ class EcodanSelect : public select::Select, public Parented<EcodanRO> {
 };
 
 class EcodanNumber : public number::Number, public Parented<EcodanRO> {
+ public:
+  enum Type : uint8_t { DHW_SETPOINT = 0, ZONE1_FLOW_SETPOINT = 1 };
+  void set_type(uint8_t t) { this->type_ = t; }
+
  protected:
   void control(float value) override;
+  uint8_t type_{DHW_SETPOINT};
 };
 
 /// Termostat: ROOM = temperatura pokojowa strefy 1, DHW = ciepła woda użytkowa.
@@ -106,6 +111,7 @@ class EcodanRO : public Component, public uart::UARTDevice {
   void set_zone1_mode_select(EcodanSelect *s) { this->z1_mode_select_ = s; }
   void set_dhw_mode_select(EcodanSelect *s) { this->dhw_mode_select_ = s; }
   void set_dhw_setpoint_number(EcodanNumber *n) { this->dhw_sp_number_ = n; }
+  void set_zone1_flow_setpoint_number(EcodanNumber *n) { this->z1_flow_sp_number_ = n; }
   void set_room_climate(EcodanClimate *c) { this->room_climate_ = c; }
   void set_dhw_climate(EcodanClimate *c) { this->dhw_climate_ = c; }
 
@@ -117,6 +123,8 @@ class EcodanRO : public Component, public uart::UARTDevice {
   void request_dhw_setpoint(float temp);
   /// nastawa temperatury pokojowej strefy 1 (tylko w trybie "Temperatura pokojowa")
   void request_room_setpoint(float temp);
+  /// nastawa temperatury zasilania strefy 1 (tylko w trybie "Temperatura zasilania")
+  void request_zone1_flow_setpoint(float temp);
   void publish_climates();
 
   /// Wywoływane z YAML (skrypt harmonogramu).
@@ -177,6 +185,7 @@ class EcodanRO : public Component, public uart::UARTDevice {
   EcodanSelect *z1_mode_select_{nullptr};
   EcodanSelect *dhw_mode_select_{nullptr};
   EcodanNumber *dhw_sp_number_{nullptr};
+  EcodanNumber *z1_flow_sp_number_{nullptr};
   EcodanClimate *room_climate_{nullptr};
   EcodanClimate *dhw_climate_{nullptr};
 
@@ -219,6 +228,10 @@ class EcodanRO : public Component, public uart::UARTDevice {
   uint8_t st_zone1_mode_{0xFF};
   uint32_t last_room_sp_cmd_{0};
   float pending_room_sp_{NAN};
+  float st_z1_flow_setpoint_{NAN};
+  float st_flow_limit_min_{NAN}, st_flow_limit_max_{NAN};
+  float pending_flow_sp_{NAN};
+  uint32_t last_flow_sp_cmd_{0};
   float flow_t_{NAN}, return_t_{NAN};
   float z1_flow_t_{NAN}, z1_return_t_{NAN};
   float flow_rate_{0};
